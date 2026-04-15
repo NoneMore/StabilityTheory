@@ -1,4 +1,6 @@
+import Mathlib.Data.Finset.Preimage
 import Mathlib.ModelTheory.Satisfiability
+import StabilityTheory.ModelTheory.LanguageMap
 import StabilityTheory.ModelTheory.Semantics
 
 open Set
@@ -275,56 +277,26 @@ theorem partialType_completeTheory_iff_finitelyRealizable
     exact
       (partialType_iff_finitelyRealizable (↑s : Set (L.Formula α))).1 hSat s fun _ hφ => hφ
 
-variable {β γ : Type*}
-
-omit [L.Structure M] [Nonempty M] in
-/-- Reinterpret a set of formulas by mapping the parameter sort along `g`. -/
-def mapSet (g : β → γ) (S : Set (L[[β]].Formula α)) : Set (L[[γ]].Formula α) :=
-  (L.lhomWithConstantsMap g).onFormula '' S
-
-omit [L.Structure M] [Nonempty M] in
-@[simp]
-theorem mem_mapSet (g : β → γ) {S : Set (L[[β]].Formula α)} {φ : L[[γ]].Formula α} :
-    φ ∈ mapSet g S ↔ ∃ ψ ∈ S, (L.lhomWithConstantsMap g).onFormula ψ = φ :=
-  Iff.rfl
-
-omit [L.Structure M] in
-/-- Mapping parameters along `g` preserves being a partial type over the complete theory of `M`,
-provided the induced language map is an expansion on `M`. -/
-theorem partialType_completeTheory_map [L[[β]].Structure M] [L[[γ]].Structure M]
-    (g : β → γ) [hg : (L.lhomWithConstantsMap g).IsExpansionOn M]
-    {S : Set (L[[β]].Formula α)}
-    (hS : (((L[[β]].completeTheory M).withSet S).IsSatisfiable)) :
-    (((L[[γ]].completeTheory M).withSet (mapSet g S)).IsSatisfiable) := by
+theorem partialType_completeTheory_mapExpansion
+    {L₁ L₂ : Language.{u, v}} [L₁.Structure M] [L₂.Structure M]
+    {φ : L₁ →ᴸ L₂} (hφ : φ.Injective) [φ.IsExpansionOn M]
+    {S : Set (L₁.Formula α)}
+    (hS : (((L₁.completeTheory M).withSet S).IsSatisfiable)) :
+    (((L₂.completeTheory M).withSet (φ.onFormulaSet S)).IsSatisfiable) := by
   rw [partialType_completeTheory_iff_finitelyRealizable] at hS ⊢
   intro s hs
   classical
-  let hs' : ∀ φ : s, ∃ ψ ∈ S, (L.lhomWithConstantsMap g).onFormula ψ = φ.1 := by
-    intro φ
-    simpa [mapSet] using hs (by simp)
-  let preim : s → L[[β]].Formula α := fun φ => Classical.choose (hs' φ)
-  have hpreim_mem : ∀ φ : s, preim φ ∈ S := by
-    intro φ
-    exact (Classical.choose_spec (hs' φ)).1
-  have hpreim_eq : ∀ φ : s, (L.lhomWithConstantsMap g).onFormula (preim φ) = φ.1 := by
-    intro φ
-    exact (Classical.choose_spec (hs' φ)).2
-  let t : Finset (L[[β]].Formula α) := s.attach.image preim
-  have ht : (↑t : Set (L[[β]].Formula α)) ⊆ S := by
+  let t : Finset (L₁.Formula α) := s.preimage (φ.onFormulaEmbedding hφ)
+    (φ.onFormulaEmbedding hφ).injective.injOn
+  have ht : (↑t : Set (L₁.Formula α)) ⊆ S := by
     intro ψ hψ
-    change ψ ∈ s.attach.image preim at hψ
-    rcases Finset.mem_image.mp hψ with ⟨φ, -, rfl⟩
-    exact hpreim_mem φ
+    rcases (LHom.mem_onFormulaSet.mp <| hs (by aesop)) with ⟨ψ', hψ'S, hψ'eq⟩
+    exact (LHom.onFormula_injective hφ hψ'eq) ▸ hψ'S
   obtain ⟨v, hv⟩ := hS t ht
   refine ⟨v, ?_⟩
-  intro φ hφ
-  have hpreim_mem_t : preim ⟨φ, hφ⟩ ∈ t := by
-    change preim ⟨φ, hφ⟩ ∈ s.attach.image preim
-    exact Finset.mem_image_of_mem preim (by simp)
-  have hrealize_preim : (preim ⟨φ, hφ⟩).Realize v := hv _ hpreim_mem_t
-  have : ((L.lhomWithConstantsMap g).onFormula (preim ⟨φ, hφ⟩)).Realize v :=
-    (LHom.realize_onFormula (L.lhomWithConstantsMap g) _).2 hrealize_preim
-  simpa [hpreim_eq ⟨φ, hφ⟩] using this
+  intro θ hθ
+  rcases (LHom.mem_onFormulaSet.mp (hs hθ)) with ⟨ψ, hψS, hψeq⟩
+  simpa [← hψeq] using hv ψ <| (by simpa [t, LHom.onFormulaEmbedding, hψeq] using hθ)
 
 variable {A : Set M}
 
@@ -344,7 +316,7 @@ variable {B : Set M}
 /-- Reinterpret a set of formulas with parameters from `A` as a set of formulas with parameters
 from `B` along the inclusion. -/
 def liftSet (hAB : A ⊆ B) (S : Set (L[[A]].Formula α)) : Set (L[[B]].Formula α) :=
-  mapSet (Set.inclusion hAB) S
+  (L.lhomWithConstantsMap (Set.inclusion hAB)).onFormulaSet S
 
 omit [L.Structure M] [Nonempty M] in
 @[simp]
@@ -352,14 +324,15 @@ theorem mem_liftSet (hAB : A ⊆ B) {S : Set (L[[A]].Formula α)}
     {φ : L[[B]].Formula α} :
     φ ∈ liftSet hAB S ↔
       ∃ ψ ∈ S, (L.lhomWithConstantsMap (Set.inclusion hAB)).onFormula ψ = φ :=
-  mem_mapSet (Set.inclusion hAB)
+  LHom.mem_onFormulaSet
 
 /-- A partial type over `A` stays a partial type over any larger parameter set `B`. -/
 theorem partialTypeOver_mono (hAB : A ⊆ B) {S : Set (L[[A]].Formula α)}
     (hS : (((L[[A]].completeTheory M).withSet S).IsSatisfiable)) :
     (((L[[B]].completeTheory M).withSet (liftSet hAB S)).IsSatisfiable) := by
   simpa [liftSet] using
-    (partialType_completeTheory_map (M := M) (g := Set.inclusion hAB) (S := S) hS)
+    (partialType_completeTheory_mapExpansion
+      (LHom.lhomWithConstantsMap_injective (L := L) (Set.inclusion_injective hAB)) hS)
 
 /-- Lift a partial type over `A` to a partial type over the larger parameter set `B`. -/
 def liftParams (hAB : A ⊆ B) (p : PartialTypeOver (L := L) A α) :
@@ -388,15 +361,16 @@ theorem partialTypeOver_iff_realizedIn_elementaryExtension
   classical
   constructor
   · intro hS
-    let S' : Set (L[[M]].Formula α) := mapSet ((↑) : A → M) S
+    let S' : Set (L[[M]].Formula α) :=
+      (L.lhomWithConstantsMap ((↑) : A → M)).onFormulaSet S
     haveI : (LHom.constantsOnMap ((↑) : A → M)).IsExpansionOn M :=
       constantsOnMap_isExpansionOn rfl
     haveI : (L.lhomWithConstantsMap ((↑) : A → M)).IsExpansionOn M :=
       LHom.sumMap_isExpansionOn _ _ _
     have hS' : (((L.elementaryDiagram M).withSet S').IsSatisfiable) := by
-      change (((L[[M]].completeTheory M).withSet S').IsSatisfiable)
-      simpa [S'] using
-        (partialType_completeTheory_map ((↑) : A → M) hS)
+      simpa [S', elementaryDiagram] using
+        (partialType_completeTheory_mapExpansion
+          (LHom.lhomWithConstantsMap_injective (L := L) (fun _ _ h => Subtype.ext h)) hS)
     let p : (L.elementaryDiagram M).PartialType α := ofSet S' hS'
     obtain ⟨N, v, hv⟩ := exists_modelType_isRealizedIn p
     refine ⟨N, v, ?_⟩

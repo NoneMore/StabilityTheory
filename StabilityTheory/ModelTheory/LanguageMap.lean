@@ -72,6 +72,12 @@ theorem LHom.constantsOnMap_injective {α β : Type*} {f : α → β} (hf : Func
       | succ n => exact fun c => isEmptyElim c,
     fun {n} R => isEmptyElim R⟩
 
+/-- If the index map is injective, then the induced map on the language with constants is
+injective. -/
+theorem LHom.lhomWithConstantsMap_injective {α β : Type*} {f : α → β}
+    (hf : Function.Injective f) : (L.lhomWithConstantsMap f).Injective :=
+  sumMap_injective (id_injective L) (constantsOnMap_injective hf)
+
 /-- The identity map on a constant language is induced by the identity function on the index
 type. -/
 theorem LHom.constantsOnMap_id (α : Type*) :
@@ -103,6 +109,92 @@ theorem LHom.id_onTheory (L : Language.{u, v}) (T : L.Theory) :
   ext φ
   simp [LHom.mem_onTheory, LHom.onSentence, LHom.onFormula]
 
+/-- Maps a set of formulas along a language homomorphism. -/
+def LHom.onFormulaSet (f : L →ᴸ L') (S : Set (L.Formula α)) : Set (L'.Formula α) :=
+  f.onFormula '' S
+
+@[simp]
+theorem LHom.mem_onFormulaSet {f : L →ᴸ L'} {S : Set (L.Formula α)} {φ : L'.Formula α} :
+    φ ∈ f.onFormulaSet S ↔ ∃ ψ ∈ S, f.onFormula ψ = φ :=
+  Iff.rfl
+
+@[simp]
+theorem LHom.onFormulaSet_id (L : Language.{u, v}) (S : Set (L.Formula α)) :
+    (LHom.id L).onFormulaSet S = S := by
+  simp [LHom.onFormulaSet, LHom.onFormula]
+
+@[simp]
+theorem LHom.onFormulaSet_comp (g : L' →ᴸ L'') (f : L →ᴸ L') (S : Set (L.Formula α)) :
+    g.onFormulaSet (f.onFormulaSet S) = (g.comp f).onFormulaSet S := by
+  simpa only [onFormulaSet, onFormula, comp_onBoundedFormula] using (Set.image_comp _ _ S).symm
+
+theorem LHom.onFormulaSet_mono (f : L →ᴸ L') {S T : Set (L.Formula α)} (hST : S ⊆ T) :
+    f.onFormulaSet S ⊆ f.onFormulaSet T := by
+  simpa only [onFormulaSet, Set.image_subset_iff] using
+    hST.trans <| Set.subset_preimage_image f.onFormula T
+
+/-- An injective language homomorphism induces an injective map on terms. -/
+theorem LHom.onTerm_injective {f : L →ᴸ L'} (hf : f.Injective) :
+    Function.Injective (f.onTerm : L.Term α → L'.Term α) := by
+  intro t
+  induction t with
+  | var x =>
+      intro s h
+      cases s
+      · simpa [LHom.onTerm] using h
+      · simp [LHom.onTerm] at h
+  | func g ts ih =>
+      intro s h
+      cases s <;> simp only [onTerm, reduceCtorEq, Term.func.injEq] at h ⊢
+      rcases h with ⟨rfl, hg, hts⟩
+      simp only [heq_eq_eq, true_and] at hg hts ⊢
+      exact ⟨hf.onFunction hg, funext fun i => ih i (congrFun hts i)⟩
+
+/-- An injective language homomorphism induces an injective map on bounded formulas. -/
+theorem LHom.onBoundedFormula_injective {f : L →ᴸ L'} (hf : f.Injective) {n : ℕ} :
+    Function.Injective (f.onBoundedFormula : L.BoundedFormula α n → L'.BoundedFormula α n) := by
+  intro φ ψ h
+  induction φ with
+  | falsum =>
+    cases ψ <;> simp_all <;> cases h
+  | equal =>
+    cases ψ
+    case equal =>
+      simp only [onBoundedFormula, Term.bdEqual, BoundedFormula.equal.injEq] at *
+      exact ⟨LHom.onTerm_injective hf h.1, LHom.onTerm_injective hf h.2⟩
+    all_goals cases h
+  | rel =>
+    cases ψ
+    case rel =>
+      simp only [onBoundedFormula, Relations.boundedFormula, BoundedFormula.rel.injEq] at *
+      rcases h with ⟨rfl, hR, hts⟩
+      simp only [heq_eq_eq, true_and] at *
+      refine ⟨hf.onRelation hR, funext fun i => LHom.onTerm_injective hf (congrFun hts i)⟩
+    all_goals cases h
+  | imp =>
+    cases ψ
+    case imp => aesop
+    all_goals cases h
+  | all =>
+    cases ψ
+    case all => aesop
+    all_goals cases h
+
+/-- An injective language homomorphism induces an injective map on formulas. -/
+theorem LHom.onFormula_injective {f : L →ᴸ L'} (hf : f.Injective) :
+    Function.Injective (f.onFormula : L.Formula α → L'.Formula α) := by
+  simpa [onFormula] using onBoundedFormula_injective hf
+
+/-- The formula transport map of an injective language homomorphism as an embedding. -/
+def LHom.onFormulaEmbedding {f : L →ᴸ L'} (hf : f.Injective) : L.Formula α ↪ L'.Formula α where
+  toFun := f.onFormula
+  inj' := LHom.onFormula_injective hf
+
+/-- An injective language homomorphism induces an injective map on sentences. -/
+theorem LHom.onSentence_injective {f : L →ᴸ L'} (hf : f.Injective) :
+    Function.Injective (f.onSentence : L.Sentence → L'.Sentence) := by
+  simpa [onSentence] using onFormula_injective hf
+
 /-- Applying `onTheory` after adjoining type-variable constants commutes with language maps. -/
 theorem LHom.onTheory_lhomWithConstants (f : L →ᴸ L') (T : L.Theory) :
     (f.addConstants α).onTheory ((L.lhomWithConstants α).onTheory T) =
@@ -115,6 +207,30 @@ end LHom
 namespace LEquiv
 
 variable {L L' : Language} (φ : L ≃ᴸ L') {α β : Type*} (e : α ≃ β)
+
+/-- Maps a set of formulas along a language equivalence. -/
+def onFormulaSet (φ : L ≃ᴸ L') (S : Set (L.Formula α)) : Set (L'.Formula α) :=
+  φ.toLHom.onFormulaSet S
+
+@[simp]
+theorem mem_onFormulaSet (φ : L ≃ᴸ L') {S : Set (L.Formula α)} {ψ : L'.Formula α} :
+    ψ ∈ φ.onFormulaSet S ↔ ∃ χ ∈ S, φ.onFormula χ = ψ := by
+  change ψ ∈ φ.toLHom.onFormulaSet S ↔ ∃ χ ∈ S, φ.toLHom.onFormula χ = ψ
+  exact LHom.mem_onFormulaSet
+
+@[simp]
+theorem onFormulaSet_symm_onFormulaSet (φ : L ≃ᴸ L') (S : Set (L.Formula α)) :
+    φ.symm.onFormulaSet (φ.onFormulaSet S) = S := by
+  rw [LEquiv.onFormulaSet, LEquiv.onFormulaSet, LEquiv.symm_toLHom,
+    LHom.onFormulaSet_comp, φ.left_inv,
+    LHom.onFormulaSet_id]
+
+@[simp]
+theorem symm_onFormulaSet_onFormulaSet (φ : L ≃ᴸ L') (S : Set (L'.Formula α)) :
+    φ.onFormulaSet (φ.symm.onFormulaSet S) = S := by
+  rw [LEquiv.onFormulaSet, LEquiv.onFormulaSet, LEquiv.symm_toLHom,
+    LHom.onFormulaSet_comp, φ.right_inv,
+    LHom.onFormulaSet_id]
 
 /-- Transport a language equivalence across a reindexing of added constants.
 
