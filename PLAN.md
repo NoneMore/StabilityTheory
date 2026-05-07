@@ -2,19 +2,20 @@
 
 This file tracks the active short-term plan.  The current phase remains the
 omega-stability interface layer.  The over-model and over-parameter-set type
-spaces (`CompleteTypeOver`, `CompleteTypeOverSet`) compile, the primitive
+spaces (`CompleteTypeOverModel`, `CompleteTypeOver`) compile, the primitive
 definition of `IsOmegaStable` uses parameter sets, and the canonical
 comparison between types over `M` and over `Set.univ : Set M` is now
-implemented.  The remaining work is the surjectivity and derived over-model
-parts of the restriction layer, the elementary-substructure transport lemmas,
-and then the final comparison with the usual bundled-model formulation in the
+implemented.  Restriction along parameter inclusions is now known to be
+surjective.  The remaining work is the derived over-model part of the
+restriction layer, the elementary-substructure transport lemmas, and then the
+final comparison with the usual bundled-model formulation in the
 countable-language complete-theory setting.
 
 Current snapshot:
 - Phase 0, Phase 1, and Phase 2 are complete.
-- `BaseTypes.lean` already provides `CompleteTypeOver`,
-  `CompleteTypeOverSet`, `typeOfOver`, `typeOfOverSet`, and
-  `liftParamsToPartial`.
+- `Types.lean` already provides `CompleteTypeOverModel`, `CompleteTypeOver`,
+  the complete-to-partial bridge, `PartialType.exists_le_completeType`, and
+  the complete-type restriction map over parameter sets.
 - `OmegaStable.lean` already uses the parameter-set-based definition of
   `Theory.IsOmegaStable` and proves the first countability corollary over
   subsets of countable models.
@@ -27,23 +28,27 @@ Current snapshot:
   equivalences, that support the complete-type comparison proofs.
 - `CompleteTypeMapOnUniv.lean` now packages the added-constants base-theory
   transport lemmas, the forward and inverse maps
-  `CompleteTypeOver.toOverSetUniv` and
-  `CompleteTypeOverSet.toOverModelUniv`, and the resulting equivalence
-  `CompleteTypeOver.equivOverSetUniv`.
-- `OmegaStable.lean` now also defines restriction of complete types along
-  parameter inclusions, together with the supporting language-map lemmas
-  `restrictLHom`, `restrictLHom_injective`, and
-  `onTheory_completeTheory_mono`.
+  `CompleteTypeOverModel.toOverSetUniv` and
+  `CompleteTypeOver.toOverModelUniv`, and the resulting equivalence
+  `CompleteTypeOverModel.equivOverSetUniv`.
+- `PartialTypes.lean` and `Types.lean` now define restriction of partial and
+  complete types along parameter inclusions, including
+  `PartialType.restrictParams`, `PartialType.isMax_restrictParams`, and
+  `CompleteTypeOver.restrict`.
+- `Types.lean` also packages the complete-to-partial cancellation lemma,
+  the complete-type restriction interface, and surjectivity of restriction:
+  `PartialType.toPartialType_toCompleteType`,
+  `CompleteTypeOver.toPartialType_restrict`, and
+  `CompleteTypeOver.restrict_surjective`.
 - The intended counted type spaces for `omega`-stability are complete `1`-types
-  `L.CompleteTypeOverSet A (Fin 1)` over countable parameter sets `A`.
-- Over-model type spaces `L.CompleteTypeOver M (Fin 1)` remain part of the
+  `L.CompleteTypeOver A (Fin 1)` over countable parameter sets `A`.
+- Over-model type spaces `L.CompleteTypeOverModel M (Fin 1)` remain part of the
   local interface, but they should be treated as a derived companion
   formulation rather than the primitive definition.
 - No local file yet for isolated types, strongly minimal sets, saturated
   models, or prime models.
-- The remaining Phase 3 work in `OmegaStable.lean` is now the surjectivity
-  and over-model companion to restriction, then the first
-  elementary-substructure transport lemmas, and finally the
+- The remaining Phase 3 work is now the over-model companion to restriction,
+  then the first elementary-substructure transport lemmas, and finally the
   countable-language complete-theory comparison theorem for the bundled-model
   formulation.
 
@@ -82,17 +87,17 @@ The over-model and over-parameter-set type spaces are in place, the primitive
 `IsOmegaStable` definition has been revised, and the `Set.univ` comparison is
 now packaged both at the language level and at the complete-type level.  The
 next bottleneck is therefore the rest of the first change-of-base layer on top
-of that equivalence: prove surjectivity of restriction, package the derived
-over-model restriction map, and then package the elementary-substructure
-transport needed to move countable parameter sets into countable ambient
-models.  The comparison with the usual bundled-model formulation should be
-deferred until those ingredients are available.
+of that equivalence: package the derived over-model restriction map, and then
+package the elementary-substructure transport needed to move countable
+parameter sets into countable ambient models.  The comparison with the usual
+bundled-model formulation should be deferred until those ingredients are
+available.
 
 ### Target Definition
 
     Theory.IsOmegaStable T
       := ∀ (M : T.ModelType) (A : Set M),
-           A.Countable → Countable (L.CompleteTypeOverSet (M := M) A (Fin 1))
+           A.Countable → Countable (L.CompleteTypeOver A (Fin 1))
 
 This keeps the primitive notion meaningful for arbitrary languages and
 theories. In particular, no countability assumption on `L` and no
@@ -108,7 +113,7 @@ File: `OmegaStable.lean`.  Builds on: `Types.lean` bridge.
 
     def Theory.IsOmegaStable : Prop :=
       ∀ (M : T.ModelType) (A : Set M),
-        A.Countable → Countable (L.CompleteTypeOverSet (M := M) A (Fin 1))
+        A.Countable → Countable (L.CompleteTypeOver A (Fin 1))
 
 This should be the only primitive `omega`-stability definition used by the
 repository going forward.
@@ -118,7 +123,7 @@ repository going forward.
     theorem Theory.IsOmegaStable.countable_typeOverSet_of_countable
         (hT : T.IsOmegaStable) (M : T.ModelType) (hM : Countable M)
         (A : Set M) :
-        Countable (L.CompleteTypeOverSet (M := M) A (Fin 1))
+        Countable (L.CompleteTypeOver A (Fin 1))
 
 Immediate from the new definition plus the fact that every subset of a
 countable type is countable.
@@ -132,7 +137,7 @@ Status: L2.1 and L2.2 are implemented in `LanguageMapOnUniv.lean` and
 is complete; the final bundled-model comparison theorem is deferred to the end
 of the phase.
 
-The over-model space `L.CompleteTypeOver M (Fin 1)` should remain available,
+The over-model space `L.CompleteTypeOverModel M (Fin 1)` should remain available,
 but only as a derived reformulation of types over the full parameter set of
 `M`.
 
@@ -189,9 +194,9 @@ Implemented content:
 
 Status: implemented in `CompleteTypeMapOnUniv.lean`.
 
-    def CompleteTypeOver.equivOverSetUniv (M : T.ModelType) :
-        L.CompleteTypeOver M (Fin 1) ≃
-          L.CompleteTypeOverSet (M := M) (Set.univ : Set M) (Fin 1)
+    def CompleteTypeOverModel.equivOverSetUniv (M : T.ModelType) :
+        L.CompleteTypeOverModel M (Fin 1) ≃
+          L.CompleteTypeOver (Set.univ : Set M) (Fin 1)
 
 This is the comparison map that replaces the old use of the bundled-model
 definition as primitive.
@@ -208,51 +213,97 @@ Implementation note:
 Implemented content:
 - `CompleteTypeMapOnUniv.lean` packages
   `Theory.IsMaximal.onTheory_of_equiv`, the added-constants elementary-diagram
-  transport lemmas in both directions, the maps `toOverSetUniv` and
-  `toOverModelUniv`, and the equivalence `equivOverSetUniv`.
+  transport lemmas in both directions, the maps
+  `CompleteTypeOverModel.toOverSetUniv` and `CompleteTypeOver.toOverModelUniv`,
+  and the equivalence `CompleteTypeOverModel.equivOverSetUniv`.
 - `LanguageMap.lean` now provides the auxiliary `LHom.onTheory_comp`,
   `LHom.id_onTheory`, and `LEquiv.addConstants` simp lemmas used to prove the
   inverse laws for `equivOverSetUniv`.
 
 ### L3. Restriction Maps and Monotonicity
 
-File: `OmegaStable.lean`.  Builds on: `PartialTypes.lean` compactness, L1, L2.
+Files: `Types.lean` for the generic restriction API and
+`CompleteTypeMapOnUniv.lean` for the over-model wrapper above the `Set.univ`
+comparison layer.  The final
+omega-stability-facing corollaries belong in `OmegaStable.lean`.  Builds on:
+`PartialTypes.lean` compactness, L1, and L2.
 
-Status: L3.1 is implemented in `OmegaStable.lean`; L3.2 and L3.3 remain.
+Status: L3.1 and L3.2 are implemented in `PartialTypes.lean` and
+`Types.lean`; L3.3 remains.
 
 With the parameter-set formulation primitive, the first change-of-base map
 should be restriction along inclusion of parameter sets.
 
 **L3.1 — Restriction of complete types along parameter inclusion.**
 
-    def CompleteTypeOverSet.restrict {A B : Set M} (hAB : A ⊆ B) :
-        L.CompleteTypeOverSet (M := M) B (Fin 1) →
-          L.CompleteTypeOverSet (M := M) A (Fin 1)
+    def CompleteTypeOver.restrict [Nonempty M] {A B : Set M} (hAB : A ⊆ B) :
+        L.CompleteTypeOver B α →
+          L.CompleteTypeOver A α
 
 Pull back along the map `L.lhomWithConstantsMap` induced by the inclusion
 `A ↪ B`.
 
 Implemented content:
-- `OmegaStable.lean` defines the auxiliary language map `restrictLHom`,
-  proves `restrictLHom_injective`, proves the base-theory monotonicity lemma
-  `onTheory_completeTheory_mono`, and packages the resulting map
-  `CompleteTypeOverSet.restrict`.
+- `PartialTypes.lean` defines the formula-set operations `liftSet` and
+  `restrictSet`, the partial-type maps `liftParams` and `restrictParams`,
+  the cancellation lemma `restrictSet_liftSet`, and the maximality lemma
+  `PartialType.isMax_restrictParams`.
+- `Types.lean` defines `CompleteTypeOver.restrict` from the restricted
+  underlying partial type.
 
 **L3.2 — Surjectivity of restriction.**
 
-    theorem CompleteTypeOverSet.restrict_surjective {A B : Set M} (hAB : A ⊆ B) :
-        Function.Surjective (CompleteTypeOverSet.restrict (M := M) hAB)
+Status: implemented in `Types.lean`.
 
-Embed a `CompleteTypeOverSet A` into a partial type over `B`, prove
-consistency with `L[[B]].completeTheory M`, extend via
-`PartialType.exists_le_completeType`, and verify that restriction returns the
-original type.
+    theorem CompleteTypeOver.restrict_surjective [Nonempty M]
+        {A B : Set M} (hAB : A ⊆ B) :
+        Function.Surjective (CompleteTypeOver.restrict (L := L) (α := α) hAB)
+
+Implemented content:
+- The restriction construction has already been pushed down to the partial-type
+  API via `PartialType.restrictParams`.
+- Restriction already preserves maximality:
+
+        theorem PartialType.isMax_restrictParams (hAB : A ⊆ B)
+            {p : PartialTypeOver (L := L) B α} (hp : IsMax p) :
+            IsMax (p.restrictParams hAB)
+
+- `CompleteTypeOver.restrict` is already defined from the restricted
+  underlying partial type:
+
+        (p.toPartialType.restrictParams hAB).toCompleteType
+          (PartialType.isMax_restrictParams hAB p.toPartialType_isMax)
+
+- `Types.lean` packages the cancellation interface that hides the
+  `Formula.equivSentence` bookkeeping:
+
+        theorem PartialType.toPartialType_toCompleteType
+            (p : T.PartialType α) (hp : IsMax p) :
+            (p.toCompleteType hp).toPartialType = p
+
+  Conceptually, `toCompleteType` sends the formula set to the corresponding
+  `Formula.equivSentence` image inside `toTheory`, and `toPartialType` then
+  pulls back along `Formula.equivSentence`.  For maximal partial types these
+  two final steps cancel.
+- `Types.lean` also proves the specific restriction interface by `simp`
+  rather than by expanding all sentence-level definitions:
+
+        theorem CompleteTypeOver.toPartialType_restrict
+            [Nonempty M] (hAB : A ⊆ B) (p : L.CompleteTypeOver B α) :
+            (CompleteTypeOver.restrict (L := L) (α := α) hAB p).toPartialType =
+              p.toPartialType.restrictParams hAB
+
+- It then proves surjectivity.  Given `p : L.CompleteTypeOver A α`, lift the
+  underlying partial type to `B` using `p.toPartialType.liftParams hAB`, extend
+  it to a complete type `q` with `PartialType.exists_le_completeType`, and use
+  the `toPartialType_restrict` interface plus maximality of `p.toPartialType`
+  to show that restricting `q` gives back `p`.
 
 **L3.3 — Derived over-model restriction.**
 
-    def CompleteTypeOver.restrictToSet (A : Set M) :
-        L.CompleteTypeOver M (Fin 1) →
-          L.CompleteTypeOverSet (M := M) A (Fin 1)
+    def CompleteTypeOverModel.restrictToSet (A : Set M) :
+        L.CompleteTypeOverModel M (Fin 1) →
+          L.CompleteTypeOver A (Fin 1)
 
 Define this as the composite of L2.2 with restriction from `Set.univ` to `A`.
 This keeps the existing over-model API available without using it as the
@@ -279,10 +330,10 @@ This is still the right Löwenheim–Skolem wrapper for later phases.
 
 **L4.2 — Type-space invariance under elementary substructures.**
 
-    def CompleteTypeOverSet.equivOfElementarySubstructure
+    def CompleteTypeOver.equivOfElementarySubstructure
         (S : L.ElementarySubstructure M) {A : Set M} (hAS : A ⊆ S) :
-        L.CompleteTypeOverSet (M := M) A (Fin 1) ≃
-          L.CompleteTypeOverSet (M := ↥S) A' (Fin 1)
+        L.CompleteTypeOver A (Fin 1) ≃
+          L.CompleteTypeOver A' (Fin 1)
 
 where `A' : Set S` is the preimage of `A` under the substructure coercion.
 
@@ -297,18 +348,19 @@ Implemented so far:
 1. **L2.1a-L2.1c** — Package the low-level `Set.univ` language equivalence,
    the canonical expansion compatibility on `M`, and the sentence-/theory-level
    transport lemmas in `LanguageMapOnUniv.lean`.
-2. **L2.2** — Build the comparison between `CompleteTypeOver` and
-   `CompleteTypeOverSet` at `Set.univ` in `CompleteTypeMapOnUniv.lean`.
+2. **L2.2** — Build the comparison between `CompleteTypeOverModel` and
+   `CompleteTypeOver` at `Set.univ` in `CompleteTypeMapOnUniv.lean`.
 3. **L3.1** — Implement restriction of complete types along parameter
-   inclusion in `OmegaStable.lean`.
+   inclusion in `PartialTypes.lean` and `Types.lean`.
+4. **L3.2** — Prove surjectivity of restriction along parameter inclusion in
+   `Types.lean`.
 
 Remaining dependency order:
 
-1. **L3.2** — Prove surjectivity of restriction along parameter inclusion.
-2. **L3.3** — Reintroduce over-model restriction as a derived map.
-3. **L4.1, L4.2** — Package the elementary-substructure transport lemmas for
+1. **L3.3** — Reintroduce over-model restriction as a derived map.
+2. **L4.1, L4.2** — Package the elementary-substructure transport lemmas for
    later phases.
-4. **L5.1** — State and prove the countable-language complete-theory
+3. **L5.1** — State and prove the countable-language complete-theory
    equivalence with the usual bundled-model formulation.
 
 ### Optional Extensions (not acceptance criteria)
@@ -329,13 +381,13 @@ The current phase should respect the following implemented content.
       extensions.
 - [x] `CompleteType`, `typeOf`, and the bridge from local partial-type API to
       Mathlib's complete-type API.
-- [x] `BaseTypes.lean` with the first over-model and over-parameter-set
-      complete-type aliases and realization maps.
+- [x] `Types.lean` with the first over-model and over-parameter-set
+      complete-type aliases and the complete-to-partial bridge.
 - [x] `LanguageMapOnUniv.lean` with the canonical language equivalence
       `L[[M]] ≃ᴸ L[[Set.univ : Set M]]`, together with the associated
       expansion, sentence, theory, and complete-theory transport lemmas.
 - [x] `CompleteTypeMapOnUniv.lean` with the canonical comparison between
-      `CompleteTypeOver M α` and `CompleteTypeOverSet (Set.univ : Set M) α`.
+      `CompleteTypeOverModel M α` and `CompleteTypeOver (Set.univ : Set M) α`.
 - [x] `Theory.IsOmegaStable` in its parameter-set formulation, together with
       the first countability corollary over subsets of countable models.
 
@@ -404,7 +456,9 @@ The current phase should respect the following implemented content.
       `Set.univ : Set M` is packaged below the `omega`-stability theorem
       layer.
 - [x] Restriction of complete types along parameter inclusion is implemented.
-- [ ] The remaining surjectivity and change-of-base lemmas are proved.
+- [x] Surjectivity of restriction along parameter inclusion is proved.
+- [ ] The remaining change-of-base lemmas, including the derived over-model
+      restriction map, are proved.
 - [ ] In the countable-language complete-theory setting, the primitive
       parameter-set definition is proved equivalent to the usual bundled-model
       formulation.
@@ -423,11 +477,11 @@ lemmas from L3 and L4.
 File: `OmegaStable.lean`.  Builds on: L2, L3, L4, and
 `Mathlib.ModelTheory.Satisfiability`.
 
-    theorem Theory.isOmegaStable_iff_countable_typeOver_of_countable
+    theorem Theory.isOmegaStable_iff_countable_typeOverModel_of_countable
         (hL : L.card ≤ ℵ₀) (hT : T.IsComplete) :
         T.IsOmegaStable ↔
           ∀ (M : T.ModelType), Countable M →
-            Countable (L.CompleteTypeOver M (Fin 1))
+            Countable (L.CompleteTypeOverModel M (Fin 1))
 
 This should be the explicit comparison theorem that justifies the familiar
 countable complete-theory packaging of `omega`-stability while keeping the
@@ -435,7 +489,7 @@ parameter-set formulation primitive in the repository.
 
 Proof strategy:
 - Forward direction: apply `T.IsOmegaStable` at `A = Set.univ`, then transport
-  along `CompleteTypeOver.equivOverSetUniv`.  The old bundled-model
+  along `CompleteTypeOverModel.equivOverSetUniv`.  The old bundled-model
   countability corollary can be recorded as this implication or as an
   immediately extracted helper lemma.
 - Reverse direction: given a countable parameter set `A : Set M`, first split

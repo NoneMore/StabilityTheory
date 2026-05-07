@@ -179,6 +179,18 @@ theorem toPartialType_restrict [Nonempty M] {A B : Set M} (hAB : A ⊆ B)
       p.toPartialType.restrictParams hAB := by
   simp [CompleteTypeOver.restrict]
 
+theorem restrict_surjective [Nonempty M] {A B : Set M} (hAB : A ⊆ B) :
+    Function.Surjective (CompleteTypeOver.restrict (L := L) (α := α) hAB) := by
+  intro p
+  obtain ⟨q, hq⟩ := (p.toPartialType.liftParams hAB).exists_le_completeType
+  have hpq : p.toPartialType ≤ q.toPartialType.restrictParams hAB := by
+    intro φ hφ
+    simpa [Theory.PartialType.coe_liftParams] using hq ⟨φ, hφ, rfl⟩
+  refine ⟨q, SetLike.ext fun φ => ?_⟩
+  change φ ∈ (restrict hAB q : L[[A]][[α]].Theory) ↔ φ ∈ (p : L[[A]][[α]].Theory)
+  simp [← Theory.CompleteType.toPartialType_toTheory_eq, CompleteTypeOver.toPartialType_restrict,
+      le_antisymm (p.toPartialType_isMax hpq) hpq]
+
 end CompleteTypeOver
 
 end ParameterSets
