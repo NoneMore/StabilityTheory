@@ -120,6 +120,19 @@ def toCompleteType (p : T.PartialType α) (hp : IsMax p) : T.CompleteType α :=
         (fun h => by simpa [Formula.equivSentence_not] using p.mem_toTheory_of_mem h))
   ⟩⟩
 
+@[simp]
+theorem toPartialType_toCompleteType
+    (p : T.PartialType α) (hp : IsMax p) :
+    (p.toCompleteType hp).toPartialType = p := by
+  apply SetLike.ext
+  intro φ
+  rw [CompleteType.mem_toPartialType]
+  exact ⟨fun hφ =>
+    ((isMax_iff_forall_mem_or_not_mem p).mp hp φ).resolve_right fun hφnot =>
+      p.isSatisfiable.false_of_mem_of_not_mem hφ <| by
+        simpa [Formula.equivSentence_not] using p.mem_toTheory_of_mem hφnot,
+    p.mem_toTheory_of_mem⟩
+
 end PartialType
 
 end Theory
@@ -148,6 +161,25 @@ variable (A : Set M) (α : Type w')
 /-- Complete types over a parameter set `A` inside the structure `M`. -/
 abbrev CompleteTypeOver :=
   (L[[A]].completeTheory M).CompleteType α
+
+namespace CompleteTypeOver
+
+variable {L : Language.{u, v}} {M : Type w} [L.Structure M] {α : Type w'}
+
+/-- Restrict a complete type along an inclusion of parameter sets. -/
+def restrict [Nonempty M] {A B : Set M} (hAB : A ⊆ B) :
+    L.CompleteTypeOver B α → L.CompleteTypeOver A α := fun p =>
+  (p.toPartialType.restrictParams hAB).toCompleteType
+    (Theory.PartialType.isMax_restrictParams hAB p.toPartialType_isMax)
+
+@[simp]
+theorem toPartialType_restrict [Nonempty M] {A B : Set M} (hAB : A ⊆ B)
+    (p : L.CompleteTypeOver B α) :
+    (CompleteTypeOver.restrict (L := L) (α := α) hAB p).toPartialType =
+      p.toPartialType.restrictParams hAB := by
+  simp [CompleteTypeOver.restrict]
+
+end CompleteTypeOver
 
 end ParameterSets
 

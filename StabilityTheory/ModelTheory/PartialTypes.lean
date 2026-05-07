@@ -326,6 +326,87 @@ theorem mem_liftSet (hAB : A ⊆ B) {S : Set (L[[A]].Formula α)}
       ∃ ψ ∈ S, (L.lhomWithConstantsMap (Set.inclusion hAB)).onFormula ψ = φ :=
   LHom.mem_onFormulaSet
 
+/-- Restrict a set of formulas over `B` to the formulas over `A` whose lifts belong to the
+original set. This is a preimage operation: formulas using parameters from `B` outside `A` are
+not represented in the resulting set. -/
+def restrictSet (hAB : A ⊆ B) (S : Set (L[[B]].Formula α)) : Set (L[[A]].Formula α) :=
+  {φ | (L.lhomWithConstantsMap (Set.inclusion hAB)).onFormula φ ∈ S}
+
+omit [L.Structure M] [Nonempty M] in
+@[simp]
+theorem mem_restrictSet (hAB : A ⊆ B) {S : Set (L[[B]].Formula α)}
+    {φ : L[[A]].Formula α} :
+    φ ∈ restrictSet hAB S ↔
+      (L.lhomWithConstantsMap (Set.inclusion hAB)).onFormula φ ∈ S :=
+  Iff.rfl
+
+omit [L.Structure M] [Nonempty M] in
+@[simp]
+theorem restrictSet_liftSet (hAB : A ⊆ B) (S : Set (L[[A]].Formula α)) :
+    restrictSet hAB (liftSet hAB S) = S := by
+  ext φ
+  constructor
+  · intro hφ
+    rcases (mem_liftSet hAB).mp hφ with ⟨ψ, hψ, hψφ⟩
+    have hψ_eq : ψ = φ :=
+      LHom.onFormula_injective
+        (LHom.lhomWithConstantsMap_injective (L := L) (Set.inclusion_injective hAB)) hψφ
+    simpa [hψ_eq] using hψ
+  · intro hφ
+    exact ⟨φ, hφ, rfl⟩
+
+omit [L.Structure M] [Nonempty M] in
+theorem liftSet_restrictSet_subset (hAB : A ⊆ B) (S : Set (L[[B]].Formula α)) :
+    liftSet hAB (restrictSet hAB S) ⊆ S := by
+  intro φ hφ
+  rcases (mem_liftSet hAB).mp hφ with ⟨ψ, hψ, rfl⟩
+  exact hψ
+
+/-- Restricting a consistent set of formulas over `B` gives a consistent set of formulas over
+`A`. -/
+theorem partialTypeOver_restrictSet (hAB : A ⊆ B) {S : Set (L[[B]].Formula α)}
+    (hS : (((L[[B]].completeTheory M).withSet S).IsSatisfiable)) :
+    (((L[[A]].completeTheory M).withSet (restrictSet hAB S)).IsSatisfiable) := by
+  rw [partialTypeOver_iff_finitelyRealizable] at hS ⊢
+  intro s hs
+  let f : L[[A]].Formula α ↪ L[[B]].Formula α :=
+    (L.lhomWithConstantsMap (Set.inclusion hAB)).onFormulaEmbedding
+      (LHom.lhomWithConstantsMap_injective <| Set.inclusion_injective hAB)
+  obtain ⟨v, hv⟩ := hS (s.map f) (by
+    intro φ hφ
+    rcases Finset.mem_map.mp hφ with ⟨ψ, hψ, rfl⟩
+    simpa [f, LHom.onFormulaEmbedding] using hs hψ)
+  refine ⟨v, fun φ hφ => ?_⟩
+  simpa [f, LHom.onFormulaEmbedding] using
+    hv (f φ) (Finset.mem_map.mpr ⟨φ, hφ, rfl⟩)
+
+/-- Restrict a partial type over `B` to the smaller parameter set `A`. -/
+def restrictParams (hAB : A ⊆ B) (p : PartialTypeOver (L := L) B α) :
+   PartialTypeOver (L := L) A α :=
+  ofSet
+    (restrictSet hAB (p : Set (L[[B]].Formula α)))
+    (partialTypeOver_restrictSet (S := (p : Set (L[[B]].Formula α))) hAB p.isSatisfiable')
+
+@[simp]
+theorem coe_restrictParams (hAB : A ⊆ B) (p : PartialTypeOver (L := L) B α) :
+    ((restrictParams hAB p : (L[[A]].completeTheory M).PartialType α) :
+      Set (L[[A]].Formula α)) =
+      restrictSet hAB (p : Set (L[[B]].Formula α)) := by
+  rw [restrictParams, coe_ofSet]
+
+/-- Restriction of parameters preserves maximality of partial types. -/
+theorem isMax_restrictParams (hAB : A ⊆ B)
+    {p : PartialTypeOver (L := L) B α} (hp : IsMax p) :
+    IsMax (p.restrictParams hAB) := by
+  rw [isMax_iff_forall_mem_or_not_mem] at ⊢ hp
+  intro φ
+  rcases hp <|
+    (L.lhomWithConstantsMap (Set.inclusion hAB)).onFormula φ with hφT | hφF
+  · left
+    simpa [restrictParams, restrictSet]
+  · right
+    simpa [restrictParams, restrictSet]
+
 /-- A partial type over `A` stays a partial type over any larger parameter set `B`. -/
 theorem partialTypeOver_mono (hAB : A ⊆ B) {S : Set (L[[A]].Formula α)}
     (hS : (((L[[A]].completeTheory M).withSet S).IsSatisfiable)) :
