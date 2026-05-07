@@ -3,7 +3,6 @@ import StabilityTheory.ModelTheory.Semantics
 import StabilityTheory.ModelTheory.Satisfiablity
 import StabilityTheory.ModelTheory.PartialTypes
 import StabilityTheory.ModelTheory.Types
-import StabilityTheory.ModelTheory.BaseTypes
 import StabilityTheory.ModelTheory.LanguageMap
 import StabilityTheory.ModelTheory.LanguageMapOnUniv
 import StabilityTheory.ModelTheory.CompleteTypeMapOnUniv

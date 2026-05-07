@@ -1,5 +1,5 @@
 import StabilityTheory.ModelTheory.LanguageMap
-import StabilityTheory.ModelTheory.BaseTypes
+import StabilityTheory.ModelTheory.Types
 
 /-!
 # Language maps on `Set.univ`

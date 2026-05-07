@@ -1,5 +1,6 @@
 import Mathlib.ModelTheory.Types
 import StabilityTheory.ModelTheory.PartialTypes
+import StabilityTheory.ModelTheory.Satisfiablity
 
 open Set FirstOrder.Language.Theory.PartialType
 
@@ -55,7 +56,7 @@ theorem equivSentence_mem_toPartialType_toTheory_iff
   · exact PartialType.mem_toTheory_of_mem (p.toPartialType) h
 
 theorem toPartialType_toTheory_eq
-    (p : T.CompleteType α) :
+    {p : T.CompleteType α} :
     p.toPartialType.toTheory = (p : L[[α]].Theory) := by
   ext φ
   simpa using
@@ -64,7 +65,7 @@ theorem toPartialType_toTheory_eq
 theorem toPartialType_toTheory_isMaximal
     (p : T.CompleteType α) :
     p.toPartialType.toTheory.IsMaximal := by
-  simpa [p.toPartialType_toTheory_eq] using p.isMaximal
+  simpa [toPartialType_toTheory_eq] using p.isMaximal
 
 theorem equivSentence_mem_or_not_mem_toPartialType_toTheory
     (p : T.CompleteType α) (φ : L.Formula α) :
@@ -122,6 +123,35 @@ def toCompleteType (p : T.PartialType α) (hp : IsMax p) : T.CompleteType α :=
 end PartialType
 
 end Theory
+
+section BaseDependentTypes
+
+variable (L : Language.{u, v})
+
+section Models
+
+variable (M : Type w) [L.Structure M] (α : Type w')
+
+/-- Complete types over the base structure `M`, using its full elementary diagram. -/
+abbrev CompleteTypeOverModel :=
+  (L.elementaryDiagram M).CompleteType α
+
+end Models
+
+section ParameterSets
+
+open FirstOrder.Language.Theory
+
+variable {M : Type w} [L.Structure M]
+variable (A : Set M) (α : Type w')
+
+/-- Complete types over a parameter set `A` inside the structure `M`. -/
+abbrev CompleteTypeOver :=
+  (L[[A]].completeTheory M).CompleteType α
+
+end ParameterSets
+
+end BaseDependentTypes
 
 end Language
 

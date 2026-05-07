@@ -1,4 +1,5 @@
 import StabilityTheory.ModelTheory.LanguageMapOnUniv
+import StabilityTheory.ModelTheory.Types
 
 open Set
 
@@ -116,11 +117,11 @@ theorem onTheory_elementaryDiagram_UnivEquivAddConstants_symm :
     ((L.UnivEquiv M).symm.toLHom).onTheory_lhomWithConstants <|
       L[[(Set.univ : Set M)]].completeTheory M
 
-namespace CompleteTypeOver
+namespace CompleteTypeOverModel
 
 /-- Push a complete type over the bundled model `M` to the full-parameter-set presentation. -/
-def toOverSetUniv (p : L.CompleteTypeOver M α) :
-    L.CompleteTypeOverSet (Set.univ : Set M) α where
+def toOverSetUniv (p : L.CompleteTypeOverModel M α) :
+    L.CompleteTypeOver (Set.univ : Set M) α where
   toTheory := (L.UnivEquivAddConstants M α).toLHom.onTheory p
   subset' := by
     rintro φ ⟨ψ,hMψ,rfl⟩
@@ -142,13 +143,13 @@ def toOverSetUniv (p : L.CompleteTypeOver M α) :
         LEquiv.right_inv, LHom.comp_id]
   isMaximal' := p.isMaximal.onTheory_of_equiv <| L.UnivEquivAddConstants M α
 
-end CompleteTypeOver
+end CompleteTypeOverModel
 
-namespace CompleteTypeOverSet
+namespace CompleteTypeOver
 
 /-- Pull a complete type over the full parameter set back to the bundled-model presentation. -/
-def toOverModelUniv (p : L.CompleteTypeOverSet (Set.univ : Set M) α) :
-    L.CompleteTypeOver M α where
+def toOverModelUniv (p : L.CompleteTypeOver (Set.univ : Set M) α) :
+    L.CompleteTypeOverModel M α where
   toTheory := ((L.UnivEquivAddConstants M α).symm.toLHom).onTheory p
   subset' := by
     rintro φ ⟨ψ,hMψ,rfl⟩
@@ -172,16 +173,16 @@ def toOverModelUniv (p : L.CompleteTypeOverSet (Set.univ : Set M) α) :
     exact Theory.IsMaximal.onTheory_of_equiv
       (φ := (L.UnivEquivAddConstants M α).symm) p.isMaximal
 
-end CompleteTypeOverSet
+end CompleteTypeOver
 
-namespace CompleteTypeOver
+namespace CompleteTypeOverModel
 
 variable (L M α)
 
 /-- The canonical comparison between complete types over `M` and over `Set.univ : Set M`. -/
 def equivOverSetUniv :
-    L.CompleteTypeOver M α ≃
-      L.CompleteTypeOverSet (Set.univ : Set M) α where
+    L.CompleteTypeOverModel M α ≃
+      L.CompleteTypeOver (Set.univ : Set M) α where
   toFun := fun p => p.toOverSetUniv
   invFun := fun p => p.toOverModelUniv
   left_inv := by
@@ -204,16 +205,16 @@ def equivOverSetUniv :
 variable {L M α}
 
 @[simp]
-theorem equivOverSetUniv_apply (p : L.CompleteTypeOver M α) :
+theorem equivOverSetUniv_apply (p : L.CompleteTypeOverModel M α) :
     p.equivOverSetUniv L M α  = p.toOverSetUniv  :=
   rfl
 
 @[simp]
-theorem equivOverSetUniv_symm_apply (p : L.CompleteTypeOverSet (Set.univ : Set M) α) :
-    (CompleteTypeOver.equivOverSetUniv L M α).symm p = p.toOverModelUniv :=
+theorem equivOverSetUniv_symm_apply (p : L.CompleteTypeOver (Set.univ : Set M) α) :
+    (CompleteTypeOverModel.equivOverSetUniv L M α).symm p = p.toOverModelUniv :=
   rfl
 
-end CompleteTypeOver
+end CompleteTypeOverModel
 
 end CompleteTypeMapOnUniv
 
